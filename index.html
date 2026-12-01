@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Boletim de Dragagem</title>
+    <style>
+        /* =====================================================================
+           DESIGN TOKENS & RESET (TEMA ESCURO TÉCNICO / MARÍTIMO)
+           ===================================================================== */
+        :root {
+            --bg-body: #0f172a;
+            --bg-surface: #1e293b;
+            --bg-surface-alt: #162032;
+            --bg-input: #0b1220;
+            --border-color: #334155;
+            --border-subtle: #243247;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-cyan: #06b6d4;
+            --accent-cyan-hover: #0891b2;
+            --accent-cyan-soft: rgba(6, 182, 212, 0.14);
+            --accent-emerald: #10b981;
+            --accent-emerald-hover: #059669;
+            --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+            --accent-amber: #f59e0b;
+            --accent-amber-soft: rgba(245, 158, 11, 0.14);
+            --accent-rose: #f43f5e;
+            --accent-rose-soft: rgba(244, 63, 94, 0.14);
+            --accent-purple: #a855f7;
+            --accent-purple-soft: rgba(168, 85, 247, 0.14);
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.35), 0 4px 10px -6px rgba(0, 0, 0, 0.25);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            line-height: 1.5;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-body); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-cyan); }
+
+        .mono { font-family: var(--font-mono); }
+
+        /* =====================================================================
+           LAYOUT PRINCIPAL
+           ===================================================================== */
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .header-inner {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 14px 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: var(--radius-md);
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(16, 185, 129, 0.15));
+            border: 1px solid rgba(6, 182, 212, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-cyan);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
+        }
+
+        .brand-sub {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .container {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .grid-main {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (min-width: 1024px) {
+            .grid-main {
+                grid-template-columns: 440px 1fr;
+            }
+        }
+
+        /* =====================================================================
+           CARDS E COMPONENTES BASE
+           ===================================================================== */
+        .card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 14px 18px;
+            background: var(--bg-surface-alt);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .card-title {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-body {
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Inputs e Selects */
+        label.field-label {
+            display: block;
+            font-size: 0.73rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        input[type="time"],
+        select {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            padding: 9px 12px;
+            font-size: 0.9rem;
+            font-family: var(--font-sans);
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        input.mono, select.mono {
+            font-family: var(--font-mono);
+            font-weight: 600;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
+        }
+
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.85) sepia(1) saturate(3) hue-rotate(165deg);
+            cursor: pointer;
+        }
+
+        /* Botões */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 9px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            white-space: nowrap;
+        }
+
+        .btn:active { transform: scale(0.98); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #06b6d4, #0284c7);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(6, 182, 212, 0.28);
+        }
+        .btn-primary:hover { filter: brightness(1.1); }
+
+        .btn-emerald {
+            background: var(--accent-emerald);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+        }
+        .btn-emerald:hover { background: var(--accent-emerald-hover); }
+
+        .btn-secondary {
+            background: var(--bg-surface-alt);
+            color: var(--text-primary);
+            border-color: var(--border-color);
+        }
+        .btn-secondary:hover {
+            background: #25344d;
+            border-color: #475569;
+        }
+
+        .btn-cyan-outline {
+            background: var(--accent-cyan-soft);
+            color: #67e8f9;
+            border-color: rgba(6, 182, 212, 0.35);
+        }
+        .btn-cyan-outline:hover {
+            background: rgba(6, 182, 212, 0.22);
+        }
+
+        .btn-amber-outline {
+            background: var(--accent-amber-soft);
+            color: #fcd34d;
+            border-color: rgba(245, 158, 11, 0.35);
+        }
+        .btn-amber-outline:hover {
+            background: rgba(245, 158, 11, 0.24);
+        }
+
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 0.78rem;
+        }
+
+        .btn-icon {
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            border-radius: 7px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn-icon:hover {
+            color: var(--text-primary);
+            border-color: var(--accent-cyan);
+            background: var(--accent-cyan-soft);
+        }
+        .btn-icon.danger:hover {
+            color: #fda4af;
+            border-color: var(--accent-rose);
+            background: var(--accent-rose-soft);
+        }
+
+        /* =====================================================================
+           GRID DE CONFIGURAÇÕES & REGRAS
+           ===================================================================== */
+        .row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .row-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .time-split {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .input-unit {
+            position: relative;
+            flex: 1;
+        }
+
+        .input-unit input {
+            padding-right: 34px;
+        }
+
+        .input-unit span {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.72rem;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .quick-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .pill {
+            padding: 4px 9px;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .pill:hover {
+            border-color: var(--accent-cyan);
+            color: #67e8f9;
+            background: var(--accent-cyan-soft);
+        }
+
+        /* Painel recolhível de regras */
+        .rules-panel {
+            display: none;
+            border-top: 1px solid var(--border-subtle);
+            padding: 16px 18px;
+            background: var(--bg-body);
+        }
+
+        .rules-panel.open {
+            display: block;
+        }
+
+        .rules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+        }
+
+        .rule-box {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .rule-title {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* =====================================================================
+           CONTADORES DINÂMICOS DE PROCESSOS
+           ===================================================================== */
+        .counter-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .counter-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+        }
+
+        .counter-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .counter-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .counter-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .stepper-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.12s;
+        }
+
+        .stepper-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .stepper-val {
+            width: 32px;
+            text-align: center;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .checkbox-row input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent-cyan);
+            cursor: pointer;
+        }
+
+        /* =====================================================================
+           BARRA DE VIABILIDADE EM TEMPO REAL
+           ===================================================================== */
+        .feasibility-box {
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            border: 1px solid transparent;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.82rem;
+        }
+
+        .feasibility-box.ok {
+            background: var(--accent-emerald-soft);
+            border-color: rgba(16, 185, 129, 0.35);
+            color: #a7f3d0;
+        }
+
+        .feasibility-box.warn {
+            background: var(--accent-amber-soft);
+            border-color: rgba(245, 158, 11, 0.4);
+            color: #fde68a;
+        }
+
+        .feasibility-bar-track {
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.65);
+            overflow: hidden;
+        }
+
+        .feasibility-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.25s ease, background-color 0.25s ease;
+        }
+
+        /* =====================================================================
+           EDITOR DE SEQUÊNCIA DAS LINHAS
+           ===================================================================== */
+        .sequence-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 360px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .seq-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 7px 9px;
+            transition: border-color 0.15s;
+        }
+
+        .seq-row:hover {
+            border-color: var(--border-color);
+        }
+
+        .seq-idx {
+            width: 24px;
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .dot-check { background: var(--accent-amber); }
+        .dot-drag { background: var(--accent-cyan); }
+        .dot-man { background: #fbbf24; }
+        .dot-custom { background: var(--accent-purple); }
+
+        .seq-name-input {
+            flex: 1;
+            min-width: 0;
+            background: transparent !important;
+            border: 1px solid transparent !important;
+            padding: 4px 6px !important;
+            font-size: 0.82rem !important;
+            color: var(--text-primary) !important;
+            box-shadow: none !important;
+        }
+
+        .seq-name-input:focus {
+            background: var(--bg-surface) !important;
+            border-color: var(--accent-cyan) !important;
+        }
+
+        .seq-range {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .seq-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        /* =====================================================================
+           RESULTADOS: FICHAS E TABELAS EXCEL
+           ===================================================================== */
+        .results-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .batch-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .sheets-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sheet-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+
+        .sheet-card.copied {
+            border-color: rgba(16, 185, 129, 0.65);
+        }
+
+        .sheet-top {
+            padding: 14px 18px;
+            background: var(--bg-surface-alt);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .sheet-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+
+        .badge-emerald {
+            background: var(--accent-emerald-soft);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .badge-amber {
+            background: var(--accent-amber-soft);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+            gap: 10px;
+            padding: 14px 18px;
+            background: rgba(15, 23, 42, 0.35);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .stat-box {
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 9px 11px;
+        }
+
+        .stat-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 2px;
+        }
+
+        .stat-value.cyan { color: #22d3ee; }
+        .stat-value.amber { color: #fbbf24; }
+
+        .export-bar {
+            padding: 12px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-subtle);
+            background: var(--bg-surface);
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table.excel-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.86rem;
+        }
+
+        table.excel-table th {
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-subtle);
+        }
+
+        table.excel-table td {
+            padding: 9px 14px;
+            border-bottom: 1px solid var(--border-subtle);
+            border-right: 1px solid var(--border-subtle);
+        }
+
+        table.excel-table th:last-child,
+        table.excel-table td:last-child {
+            border-right: none;
+        }
+
+        table.excel-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        table.excel-table td.col-time {
+            font-family: var(--font-mono);
+            font-weight: 600;
+            text-align: center;
+            width: 88px;
+            white-space: nowrap;
+        }
+
+        table.excel-table td.col-dur {
+            font-family: var(--font-mono);
+            text-align: center;
+            width: 105px;
+            white-space: nowrap;
+            color: var(--text-secondary);
+        }
+
+        tr.row-drag { background: rgba(6, 182, 212, 0.035); }
+        tr.row-check { background: rgba(245, 158, 11, 0.05); }
+        tr.row-man { background: rgba(148, 163, 184, 0.04); }
+        tr.row-custom { background: rgba(168, 85, 247, 0.06); }
+        tr.row-flex { background: rgba(245, 158, 11, 0.08); }
+
+        .service-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .flex-tag {
+            font-size: 0.68rem;
+            font-family: var(--font-mono);
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: var(--accent-amber-soft);
+            color: #fcd34d;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        /* =====================================================================
+           MODAL PROCESSO EXTRA & TOAST
+           ===================================================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.78);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 60;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-box {
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 70;
+            background: var(--accent-emerald);
+            color: #ffffff;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transform: translateY(100px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.error {
+            background: var(--accent-rose);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="5" r="3"></circle>
+                        <line x1="12" y1="22" x2="12" y2="8"></line>
+                        <path d="M5 12H2a10 10 0 0 0 20 0h-3"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="brand-title">Gerador de Boletim de Dragagem</h1>
+                    <p class="brand-sub">Distribuição orgânica exata ao minuto • Linhas variáveis • Pronto para Excel</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="toggleRulesPanel()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    Regras de Duração
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="generateAllSheets()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    Gerar Horários
+                </button>
+            </div>
+        </div>
+
+        <!-- PAINEL RECOLHÍVEL DE REGRAS DE DURAÇÃO (SALVO NO LOCALSTORAGE) -->
+        <div id="rulesPanel" class="rules-panel">
+            <div style="max-width: 1320px; margin: 0 auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                    <span style="font-size:0.82rem; font-weight:700; color:var(--accent-cyan);">Limites Padrão por Tipo de Processo (salvos automaticamente)</span>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="resetDefaultRules()">Restaurar Padrões</button>
+                </div>
+                <div class="rules-grid">
+                    <div class="rule-box">
+                        <div class="rule-title" style="color:var(--accent-amber);">
+                            <span class="dot dot-check"></span> Check list - manutenção preventiva
+                        </div>
+                        <div class="row-2">
+                            <div>
+                                <label class="field-label">Mín (min)</label>
+                                <input type="number" id="ruleCheckMin" class="mono" min="1" max="120" onchange="saveRulesAndRefresh()">
+                            </div>
+                            <div>
+                                <label class="field-label">Máx (min)</label>
+                                <input type="number" id="ruleCheckMax" class="mono" min="1" max="120" onchange="saveRulesAndRefresh()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rule-box">
+                        <div class="rule-title" style="color:var(--accent-cyan);">
+                            <span class="dot dot-drag"></span> Dragando (em minutos)
+                        </div>
+                        <div class="row-2">
+                            <div>
+                                <label class="field-label">Mín (160 = 02:40)</label>
+                                <input type="number" id="ruleDragMin" class="mono" min="20" max="600" onchange="saveRulesAndRefresh()">
+                            </div>
+                            <div>
+                                <label class="field-label">Máx (190 = 03:10)</label>
+                                <input type="number" id="ruleDragMax" class="mono" min="20" max="600" onchange="saveRulesAndRefresh()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rule-box">
+                        <div class="rule-title" style="color:#fbbf24;">
+                            <span class="dot dot-man"></span> Manobra nas âncoras BB e BE
+                        </div>
+                        <div class="row-2">
+                            <div>
+                                <label class="field-label">Mín (min)</label>
+                                <input type="number" id="ruleManMin" class="mono" min="1" max="120" onchange="saveRulesAndRefresh()">
+                            </div>
+                            <div>
+                                <label class="field-label">Máx (min)</label>
+                                <input type="number" id="ruleManMax" class="mono" min="1" max="120" onchange="saveRulesAndRefresh()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rule-box">
+                        <div class="rule-title" style="color:var(--accent-purple);">
+                            <span class="dot dot-custom"></span> Padrão Processo Extra
+                        </div>
+                        <div>
+                            <label class="field-label">Nome padrão</label>
+                            <input type="text" id="ruleCustomName" onchange="saveRulesAndRefresh()">
+                        </div>
+                        <div class="row-2">
+                            <div>
+                                <label class="field-label">Mín (min)</label>
+                                <input type="number" id="ruleCustomMin" class="mono" min="5" max="300" onchange="saveRulesAndRefresh()">
+                            </div>
+                            <div>
+                                <label class="field-label">Máx (min)</label>
+                                <input type="number" id="ruleCustomMax" class="mono" min="5" max="300" onchange="saveRulesAndRefresh()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="container">
+        <div class="grid-main">
+
+            <!-- COLUNA ESQUERDA: CONFIGURAÇÃO + EDITOR DINÂMICO DE PROCESSOS -->
+            <div style="display:flex; flex-direction:column; gap:20px;">
+
+                <!-- 1. CONFIGURAÇÃO GERAL DO DIA -->
+                <section class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            1. Configuração Geral do Dia
+                        </h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="row-2">
+                            <div>
+                                <label class="field-label" for="inputStart">Início do Dia</label>
+                                <input type="time" id="inputStart" class="mono" value="07:00" onchange="generateAllSheets()">
+                            </div>
+                            <div>
+                                <label class="field-label" for="inputBatchCount">Qtd. de Fichas (1 a 30)</label>
+                                <input type="number" id="inputBatchCount" class="mono" value="1" min="1" max="30" onchange="generateAllSheets()">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="field-label">Total Geral de Horas do Dia</label>
+                            <div class="time-split">
+                                <div class="input-unit">
+                                    <input type="number" id="inputTotalHours" class="mono" value="18" min="1" max="48" oninput="onTotalChanged()">
+                                    <span>h</span>
+                                </div>
+                                <span class="mono" style="color:var(--text-muted); font-weight:700;">:</span>
+                                <div class="input-unit">
+                                    <input type="number" id="inputTotalMinutes" class="mono" value="00" min="0" max="59" oninput="onTotalChanged()">
+                                    <span>min</span>
+                                </div>
+                            </div>
+                            <div class="quick-pills">
+                                <button type="button" class="pill" onclick="setTotalTime(10, 0)">10:00</button>
+                                <button type="button" class="pill" onclick="setTotalTime(12, 0)">12:00</button>
+                                <button type="button" class="pill" onclick="setTotalTime(15, 0)">15:00</button>
+                                <button type="button" class="pill" onclick="setTotalTime(16, 0)">16:00</button>
+                                <button type="button" class="pill" onclick="setTotalTime(18, 0)">18:00</button>
+                                <button type="button" class="pill" onclick="setTotalTime(20, 0)">20:00</button>
+                                <button type="button" class="pill" onclick="setTotalTime(24, 0)">24:00</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. EDITOR DINÂMICO DE PROCESSOS E QUANTIDADE DE LINHAS -->
+                <section class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                            2. Processos &amp; Qtd. de Linhas
+                        </h2>
+                        <button type="button" class="btn btn-cyan-outline btn-sm" onclick="suggestIdealCounts()">
+                            Sugerir Qtd. Ideal
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <!-- Contadores Rápidos -->
+                        <div class="counter-list">
+                            <!-- Check list -->
+                            <div class="counter-item">
+                                <div class="counter-info">
+                                    <span class="counter-name"><span class="dot dot-check"></span> Check list inicial</span>
+                                    <span class="counter-sub" id="subRuleCheck">15–25 min</span>
+                                </div>
+                                <div class="stepper">
+                                    <button type="button" class="stepper-btn" onclick="changeCount('check', -1)">−</button>
+                                    <span class="stepper-val" id="cntCheck">1</span>
+                                    <button type="button" class="stepper-btn" onclick="changeCount('check', 1)">+</button>
+                                </div>
+                            </div>
+
+                            <!-- Dragando -->
+                            <div class="counter-item">
+                                <div class="counter-info">
+                                    <span class="counter-name"><span class="dot dot-drag"></span> Ciclos de "Dragando"</span>
+                                    <span class="counter-sub" id="subRuleDrag">02:40–03:10</span>
+                                </div>
+                                <div class="stepper">
+                                    <button type="button" class="stepper-btn" onclick="changeCount('drag', -1)">−</button>
+                                    <span class="stepper-val" id="cntDrag">6</span>
+                                    <button type="button" class="stepper-btn" onclick="changeCount('drag', 1)">+</button>
+                                </div>
+                            </div>
+
+                            <!-- Manobras -->
+                            <div class="counter-item">
+                                <div class="counter-info">
+                                    <span class="counter-name"><span class="dot dot-man"></span> Manobra nas âncoras</span>
+                                    <span class="counter-sub" id="subRuleMan">20–25 min</span>
+                                </div>
+                                <div class="stepper">
+                                    <button type="button" class="stepper-btn" onclick="changeCount('man', -1)">−</button>
+                                    <span class="stepper-val" id="cntMan">5</span>
+                                    <button type="button" class="stepper-btn" onclick="changeCount('man', 1)">+</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                            <label class="checkbox-row">
+                                <input type="checkbox" id="chkSyncMan" checked onchange="onSyncToggle()">
+                                <span>Sincronizar manobras (Dragagens − 1)</span>
+                            </label>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="openExtraModal()">
+                                + Adicionar processo extra
+                            </button>
+                        </div>
+
+                        <!-- BARRA DE VIABILIDADE EM TEMPO REAL -->
+                        <div id="feasibilityBox" class="feasibility-box ok">
+                            <div id="feasibilityText" style="font-weight:600;"></div>
+                            <div class="feasibility-bar-track">
+                                <div id="feasibilityFill" class="feasibility-bar-fill" style="width:50%; background:var(--accent-emerald);"></div>
+                            </div>
+                            <div id="feasibilityActions" style="display:none; margin-top:4px;">
+                                <button type="button" class="btn btn-amber-outline btn-sm" onclick="suggestIdealCounts()">
+                                    Ajustar Qtd. Automaticamente
+                                </button>
+                            </div>
+                            <label class="checkbox-row" style="margin-top:4px; color:inherit;">
+                                <input type="checkbox" id="chkFlexDrag" checked onchange="updateFeasibilityUI()">
+                                <span>Flexibilizar ciclos de dragagem (1º/último) se necessário para fechar exatamente o total do dia</span>
+                            </label>
+                        </div>
+
+                        <!-- VISUALIZADOR E EDITOR DE SEQUÊNCIA DAS LINHAS -->
+                        <div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                <span class="field-label" style="margin:0;">Sequência das Linhas (<span id="seqTotalCount" class="mono">12</span>)</span>
+                                <span style="font-size:0.72rem; color:var(--text-muted);">Clique no nome para editar</span>
+                            </div>
+                            <div id="sequenceList" class="sequence-list"></div>
+                        </div>
+
+                        <button type="button" class="btn btn-primary" style="width:100%; padding:12px;" onclick="generateAllSheets()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                            Gerar Horários Agora
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- COLUNA DIREITA: EXIBIÇÃO DAS FICHAS E EXPORTAÇÃO EXCEL -->
+            <div style="display:flex; flex-direction:column; gap:16px;">
+                <div class="results-header">
+                    <div>
+                        <h2 style="font-size:1.05rem; font-weight:700;">Fichas Geradas</h2>
+                        <p style="font-size:0.78rem; color:var(--text-secondary);">Clique em <strong>Copiar DE e ÀS</strong> e cole (<span class="mono">Ctrl+V</span>) diretamente na 1ª célula de DE no Excel.</p>
+                    </div>
+                    <div id="batchCounterBadge" class="batch-status" style="display:none;">
+                        <span>Progresso do lote:</span>
+                        <strong id="batchCopiedText" class="mono" style="color:var(--accent-emerald);">0 / 0 copiadas</strong>
+                    </div>
+                </div>
+
+                <div id="sheetsContainer" class="sheets-stack">
+                    <!-- Fichas renderizadas via JS -->
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- MODAL PARA ADICIONAR PROCESSO EXTRA -->
+    <div id="extraModal" class="modal-backdrop" onclick="if(event.target === this) closeExtraModal()">
+        <div class="modal-box">
+            <div class="card-header">
+                <h3 class="card-title">Adicionar Processo Extra</h3>
+                <button type="button" class="btn-icon" onclick="closeExtraModal()">✕</button>
+            </div>
+            <div class="card-body">
+                <div>
+                    <label class="field-label" for="extraName">Nome da Atividade / Parada</label>
+                    <input type="text" id="extraName" placeholder="Ex: Abastecimento, Limpeza do cabeçote, Troca de turno">
+                </div>
+                <div class="row-2">
+                    <div>
+                        <label class="field-label" for="extraMin">Duração Mín (min)</label>
+                        <input type="number" id="extraMin" class="mono" value="20" min="5" max="300">
+                    </div>
+                    <div>
+                        <label class="field-label" for="extraMax">Duração Máx (min)</label>
+                        <input type="number" id="extraMax" class="mono" value="40" min="5" max="300">
+                    </div>
+                </div>
+                <div>
+                    <label class="field-label" for="extraPos">Posição na Sequência</label>
+                    <select id="extraPos">
+                        <option value="end">No final da sequência</option>
+                        <option value="middle" selected>No meio da sequência</option>
+                        <option value="start">No início da sequência</option>
+                    </select>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeExtraModal()">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="confirmAddExtra()">Adicionar Linha</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST DE FEEDBACK -->
+    <div id="toast" class="toast" role="status" aria-live="polite">
+        <span id="toastMsg">Copiado!</span>
+    </div>
+
+    <script>
+        /* =====================================================================
+           ESTADO GLOBAL E REGRAS (COM PERSISTÊNCIA NO LOCALSTORAGE)
+           ===================================================================== */
+        const STORAGE_KEY = 'dragagem_boletim_rules_v2';
+
+        const DEFAULT_RULES = {
+            checkName: 'Check list - manutenção preventiva',
+            checkMin: 15,
+            checkMax: 25,
+            dragName: 'Dragando',
+            dragMin: 160, // 02:40
+            dragMax: 190, // 03:10
+            manName: 'Manobra nas âncoras de varredura de BB e BE',
+            manMin: 20,
+            manMax: 25,
+            customName: 'Abastecimento / Parada operacional',
+            customMin: 20,
+            customMax: 40
+        };
+
+        let rules = loadRules();
+        let counts = { check: 1, drag: 6, man: 5 };
+        let sequence = []; // Array de objetos: { id, type: 'check'|'drag'|'man'|'custom', name, min, max }
+        let generatedSheets = []; // Array de fichas geradas
+
+        function loadRules() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return { ...DEFAULT_RULES, ...JSON.parse(raw) };
+            } catch (e) {}
+            return { ...DEFAULT_RULES };
+        }
+
+        function saveRules() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
+            } catch (e) {}
+        }
+
+        function populateRuleInputs() {
+            document.getElementById('ruleCheckMin').value = rules.checkMin;
+            document.getElementById('ruleCheckMax').value = rules.checkMax;
+            document.getElementById('ruleDragMin').value = rules.dragMin;
+            document.getElementById('ruleDragMax').value = rules.dragMax;
+            document.getElementById('ruleManMin').value = rules.manMin;
+            document.getElementById('ruleManMax').value = rules.manMax;
+            document.getElementById('ruleCustomName').value = rules.customName;
+            document.getElementById('ruleCustomMin').value = rules.customMin;
+            document.getElementById('ruleCustomMax').value = rules.customMax;
+
+            document.getElementById('subRuleCheck').textContent = `${rules.checkMin}–${rules.checkMax} min`;
+            document.getElementById('subRuleDrag').textContent = `${fmtDur(rules.dragMin)}–${fmtDur(rules.dragMax)}`;
+            document.getElementById('subRuleMan').textContent = `${rules.manMin}–${rules.manMax} min`;
+        }
+
+        function saveRulesAndRefresh() {
+            const cMin = Math.max(1, parseInt(document.getElementById('ruleCheckMin').value, 10) || 15);
+            const cMax = Math.max(cMin, parseInt(document.getElementById('ruleCheckMax').value, 10) || 25);
+            const dMin = Math.max(20, parseInt(document.getElementById('ruleDragMin').value, 10) || 160);
+            const dMax = Math.max(dMin, parseInt(document.getElementById('ruleDragMax').value, 10) || 190);
+            const mMin = Math.max(1, parseInt(document.getElementById('ruleManMin').value, 10) || 20);
+            const mMax = Math.max(mMin, parseInt(document.getElementById('ruleManMax').value, 10) || 25);
+            const xMin = Math.max(5, parseInt(document.getElementById('ruleCustomMin').value, 10) || 20);
+            const xMax = Math.max(xMin, parseInt(document.getElementById('ruleCustomMax').value, 10) || 40);
+
+            rules.checkMin = cMin; rules.checkMax = cMax;
+            rules.dragMin = dMin; rules.dragMax = dMax;
+            rules.manMin = mMin; rules.manMax = mMax;
+            rules.customName = document.getElementById('ruleCustomName').value.trim() || DEFAULT_RULES.customName;
+            rules.customMin = xMin; rules.customMax = xMax;
+
+            saveRules();
+            populateRuleInputs();
+
+            // Atualiza limites das linhas padrão já existentes na sequência
+            sequence.forEach(item => {
+                if (item.type === 'check') { item.min = rules.checkMin; item.max = rules.checkMax; }
+                if (item.type === 'drag')  { item.min = rules.dragMin;  item.max = rules.dragMax; }
+                if (item.type === 'man')   { item.min = rules.manMin;   item.max = rules.manMax; }
+            });
+
+            renderSequence();
+            updateFeasibilityUI();
+            generateAllSheets();
+        }
+
+        function resetDefaultRules() {
+            rules = { ...DEFAULT_RULES };
+            saveRules();
+            populateRuleInputs();
+            saveRulesAndRefresh();
+            showToast('Regras restauradas para o padrão.');
+        }
+
+        function toggleRulesPanel() {
+            document.getElementById('rulesPanel').classList.toggle('open');
+        }
+
+        /* =====================================================================
+           UTILITÁRIOS DE TEMPO
+           ===================================================================== */
+        function parseClockToMin(str) {
+            if (!str || !str.includes(':')) return 420; // 07:00
+            const [h, m] = str.split(':').map(Number);
+            return ((h || 0) * 60) + (m || 0);
+        }
+
+        function fmtClock(totalMin) {
+            const mod = ((totalMin % 1440) + 1440) % 1440;
+            const h = Math.floor(mod / 60);
+            const m = mod % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        function fmtDur(min) {
+            const safe = Math.max(0, Math.round(min));
+            const h = Math.floor(safe / 60);
+            const m = safe % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        function fmtDurHuman(min) {
+            const safe = Math.max(0, Math.round(min));
+            const h = Math.floor(safe / 60);
+            const m = safe % 60;
+            return `${h}h ${String(m).padStart(2, '0')}m`;
+        }
+
+        function getTotalDayMinutes() {
+            const h = Math.max(0, parseInt(document.getElementById('inputTotalHours').value, 10) || 0);
+            const m = Math.max(0, Math.min(59, parseInt(document.getElementById('inputTotalMinutes').value, 10) || 0));
+            return h * 60 + m;
+        }
+
+        function setTotalTime(h, m) {
+            document.getElementById('inputTotalHours').value = h;
+            document.getElementById('inputTotalMinutes').value = String(m).padStart(2, '0');
+            onTotalChanged();
+        }
+
+        function onTotalChanged() {
+            updateFeasibilityUI();
+            generateAllSheets();
+        }
+
+        function randInt(min, max) {
+            if (min >= max) return min;
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function uid() {
+            return 'id_' + Math.random().toString(36).slice(2, 9);
+        }
+
+        /* =====================================================================
+           CONSTRUÇÃO E EDIÇÃO DINÂMICA DA SEQUÊNCIA
+           ===================================================================== */
+        function rebuildSequenceFromCounts() {
+            // Preserva eventuais processos extras já adicionados pelo usuário
+            const existingCustoms = sequence.filter(item => item.type === 'custom');
+            const nextSeq = [];
+
+            // 1. Check lists no início
+            for (let i = 0; i < counts.check; i++) {
+                nextSeq.push({ id: uid(), type: 'check', name: rules.checkName, min: rules.checkMin, max: rules.checkMax });
+            }
+
+            // 2. Intercala Dragando e Manobras de forma lógica
+            const dTotal = counts.drag;
+            const mTotal = counts.man;
+            let mUsed = 0;
+
+            for (let i = 0; i < dTotal; i++) {
+                nextSeq.push({ id: uid(), type: 'drag', name: rules.dragName, min: rules.dragMin, max: rules.dragMax });
+                if (mUsed < mTotal) {
+                    nextSeq.push({ id: uid(), type: 'man', name: rules.manName, min: rules.manMin, max: rules.manMax });
+                    mUsed++;
+                }
+            }
+
+            // Se houver mais manobras que dragagens, adiciona as restantes
+            while (mUsed < mTotal) {
+                nextSeq.push({ id: uid(), type: 'man', name: rules.manName, min: rules.manMin, max: rules.manMax });
+                mUsed++;
+            }
+
+            // Reinsere processos extras no meio/final
+            existingCustoms.forEach(c => nextSeq.push(c));
+
+            sequence = nextSeq;
+            syncCountBadgesFromSequence();
+            renderSequence();
+            updateFeasibilityUI();
+        }
+
+        function syncCountBadgesFromSequence() {
+            counts.check = sequence.filter(s => s.type === 'check').length;
+            counts.drag = sequence.filter(s => s.type === 'drag').length;
+            counts.man = sequence.filter(s => s.type === 'man').length;
+
+            document.getElementById('cntCheck').textContent = counts.check;
+            document.getElementById('cntDrag').textContent = counts.drag;
+            document.getElementById('cntMan').textContent = counts.man;
+            document.getElementById('seqTotalCount').textContent = sequence.length;
+        }
+
+        function changeCount(type, delta) {
+            const syncMan = document.getElementById('chkSyncMan').checked;
+
+            if (type === 'check') {
+                counts.check = Math.max(0, Math.min(5, counts.check + delta));
+            } else if (type === 'drag') {
+                counts.drag = Math.max(1, Math.min(15, counts.drag + delta));
+                if (syncMan) {
+                    counts.man = Math.max(0, counts.drag - 1);
+                }
+            } else if (type === 'man') {
+                counts.man = Math.max(0, Math.min(15, counts.man + delta));
+            }
+
+            rebuildSequenceFromCounts();
+            generateAllSheets();
+        }
+
+        function onSyncToggle() {
+            if (document.getElementById('chkSyncMan').checked) {
+                counts.man = Math.max(0, counts.drag - 1);
+                rebuildSequenceFromCounts();
+                generateAllSheets();
+            }
+        }
+
+        function suggestIdealCounts() {
+            const totalMin = getTotalDayMinutes();
+            const customMin = sequence.filter(s => s.type === 'custom').reduce((acc, s) => acc + Math.round((s.min + s.max) / 2), 0);
+            const avgCheck = Math.round((rules.checkMin + rules.checkMax) / 2);
+            const avgDrag = Math.round((rules.dragMin + rules.dragMax) / 2);
+            const avgMan = Math.round((rules.manMin + rules.manMax) / 2);
+
+            const checkCount = counts.check;
+            const remaining = Math.max(60, totalMin - (checkCount * avgCheck) - customMin);
+
+            // Testa N de 1 a 15 e escolhe o que melhor se encaixa na faixa [min, max] ou mais próximo do centro
+            let bestN = 1;
+            let bestScore = Infinity;
+
+            for (let n = 1; n <= 15; n++) {
+                const mCount = Math.max(0, n - 1);
+                const minSum = (n * rules.dragMin) + (mCount * rules.manMin);
+                const maxSum = (n * rules.dragMax) + (mCount * rules.manMax);
+                const midSum = (n * avgDrag) + (mCount * avgMan);
+
+                if (remaining >= minSum && remaining <= maxSum) {
+                    // Dentro da faixa ideal: prioriza o mais próximo do centro
+                    const dist = Math.abs(remaining - midSum);
+                    if (dist < bestScore) {
+                        bestScore = dist;
+                        bestN = n;
+                    }
+                } else {
+                    // Fora da faixa: penaliza pela distância até a borda
+                    const edgeDist = remaining < minSum ? (minSum - remaining) : (remaining - maxSum);
+                    const score = 10000 + edgeDist;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestN = n;
+                    }
+                }
+            }
+
+            counts.drag = bestN;
+            counts.man = Math.max(0, bestN - 1);
+            rebuildSequenceFromCounts();
+            generateAllSheets();
+            showToast(`Sugestão aplicada: ${counts.drag} dragagens e ${counts.man} manobras.`);
+        }
+
+        function renderSequence() {
+            const container = document.getElementById('sequenceList');
+            if (sequence.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding:16px; color:var(--text-muted); font-size:0.8rem;">Nenhuma linha na sequência. Aumente os contadores acima.</div>`;
+                return;
+            }
+
+            container.innerHTML = sequence.map((item, idx) => {
+                const dotClass = item.type === 'check' ? 'dot-check' : item.type === 'drag' ? 'dot-drag' : item.type === 'man' ? 'dot-man' : 'dot-custom';
+                const rangeText = item.type === 'drag' ? `${fmtDur(item.min)}–${fmtDur(item.max)}` : `${item.min}–${item.max}m`;
+                return `
+                    <div class="seq-row">
+                        <span class="seq-idx">${idx + 1}.</span>
+                        <span class="dot ${dotClass}"></span>
+                        <input type="text" class="seq-name-input" value="${escapeHtml(item.name)}" onchange="updateSeqName(${idx}, this.value)" title="Clique para editar o nome desta linha">
+                        <span class="seq-range">${rangeText}</span>
+                        <div class="seq-actions">
+                            <button type="button" class="btn-icon" onclick="moveSeq(${idx}, -1)" title="Mover para cima">↑</button>
+                            <button type="button" class="btn-icon" onclick="moveSeq(${idx}, 1)" title="Mover para baixo">↓</button>
+                            <button type="button" class="btn-icon" onclick="duplicateSeq(${idx})" title="Duplicar linha">⧉</button>
+                            <button type="button" class="btn-icon danger" onclick="deleteSeq(${idx})" title="Excluir linha">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateSeqName(idx, val) {
+            if (sequence[idx]) {
+                sequence[idx].name = val.trim() || 'Atividade';
+                generateAllSheets();
+            }
+        }
+
+        function moveSeq(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= sequence.length) return;
+            [sequence[idx], sequence[target]] = [sequence[target], sequence[idx]];
+            renderSequence();
+            generateAllSheets();
+        }
+
+        function duplicateSeq(idx) {
+            if (!sequence[idx]) return;
+            const copy = { ...sequence[idx], id: uid() };
+            sequence.splice(idx + 1, 0, copy);
+            syncCountBadgesFromSequence();
+            renderSequence();
+            updateFeasibilityUI();
+            generateAllSheets();
+        }
+
+        function deleteSeq(idx) {
+            if (sequence.length <= 1) {
+                showToast('Mantenha pelo menos 1 linha na ficha.', true);
+                return;
+            }
+            sequence.splice(idx, 1);
+            syncCountBadgesFromSequence();
+            renderSequence();
+            updateFeasibilityUI();
+            generateAllSheets();
+        }
+
+        /* Modal Processo Extra */
+        function openExtraModal() {
+            document.getElementById('extraName').value = rules.customName;
+            document.getElementById('extraMin').value = rules.customMin;
+            document.getElementById('extraMax').value = rules.customMax;
+            document.getElementById('extraModal').classList.add('open');
+        }
+
+        function closeExtraModal() {
+            document.getElementById('extraModal').classList.remove('open');
+        }
+
+        function confirmAddExtra() {
+            const name = document.getElementById('extraName').value.trim() || rules.customName;
+            const min = Math.max(5, parseInt(document.getElementById('extraMin').value, 10) || 20);
+            const max = Math.max(min, parseInt(document.getElementById('extraMax').value, 10) || 40);
+            const pos = document.getElementById('extraPos').value;
+
+            const newItem = { id: uid(), type: 'custom', name, min, max };
+            if (pos === 'start') {
+                sequence.unshift(newItem);
+            } else if (pos === 'middle') {
+                const mid = Math.floor(sequence.length / 2);
+                sequence.splice(mid, 0, newItem);
+            } else {
+                sequence.push(newItem);
+            }
+
+            closeExtraModal();
+            syncCountBadgesFromSequence();
+            renderSequence();
+            updateFeasibilityUI();
+            generateAllSheets();
+            showToast(`Processo "${name}" adicionado!`);
+        }
+
+        /* =====================================================================
+           BARRA DE VIABILIDADE EM TEMPO REAL
+           ===================================================================== */
+        function updateFeasibilityUI() {
+            const totalMin = getTotalDayMinutes();
+            const sumMin = sequence.reduce((acc, item) => acc + item.min, 0);
+            const sumMax = sequence.reduce((acc, item) => acc + item.max, 0);
+
+            const box = document.getElementById('feasibilityBox');
+            const text = document.getElementById('feasibilityText');
+            const fill = document.getElementById('feasibilityFill');
+            const actions = document.getElementById('feasibilityActions');
+
+            if (totalMin >= sumMin && totalMin <= sumMax) {
+                box.className = 'feasibility-box ok';
+                text.textContent = `Perfeito! O total de ${fmtDurHuman(totalMin)} está dentro da faixa ideal (${fmtDurHuman(sumMin)} – ${fmtDurHuman(sumMax)}).`;
+                const pct = sumMax === sumMin ? 100 : Math.max(8, Math.min(100, ((totalMin - sumMin) / (sumMax - sumMin)) * 100));
+                fill.style.width = `${pct}%`;
+                fill.style.background = 'var(--accent-emerald)';
+                actions.style.display = 'none';
+            } else if (totalMin < sumMin) {
+                const diff = sumMin - totalMin;
+                box.className = 'feasibility-box warn';
+                text.textContent = `Aviso: O total de ${fmtDurHuman(totalMin)} está ${fmtDurHuman(diff)} abaixo do mínimo (${fmtDurHuman(sumMin)}) para ${sequence.length} linhas.`;
+                fill.style.width = '18%';
+                fill.style.background = 'var(--accent-amber)';
+                actions.style.display = 'block';
+            } else {
+                const diff = totalMin - sumMax;
+                box.className = 'feasibility-box warn';
+                text.textContent = `Aviso: O total de ${fmtDurHuman(totalMin)} está ${fmtDurHuman(diff)} acima do máximo (${fmtDurHuman(sumMax)}) para ${sequence.length} linhas.`;
+                fill.style.width = '100%';
+                fill.style.background = 'var(--accent-amber)';
+                actions.style.display = 'block';
+            }
+        }
+
+        /* =====================================================================
+           ALGORITMO DE DISTRIBUIÇÃO ALEATÓRIA ORGÂNICA (EXATO AO MINUTO)
+           ===================================================================== */
+        function computeSingleSchedule(startMin, totalTarget, seq, allowFlex) {
+            if (!seq.length) return [];
+
+            // 1. Gera durações iniciais aleatórias independentes dentro de [min, max]
+            const durs = seq.map(item => randInt(item.min, item.max));
+            const flexed = seq.map(() => false);
+            let currentSum = durs.reduce((a, b) => a + b, 0);
+            let diff = totalTarget - currentSum;
+
+            // 2. Distribuição iterativa sem viés dentro dos limites rígidos [min, max]
+            let guard = 0;
+            while (diff !== 0 && guard < 10000) {
+                guard++;
+                const candidates = [];
+                for (let i = 0; i < seq.length; i++) {
+                    if (diff > 0 && durs[i] < seq[i].max) candidates.push(i);
+                    if (diff < 0 && durs[i] > seq[i].min) candidates.push(i);
+                }
+                if (candidates.length === 0) break;
+
+                const pick = candidates[Math.floor(Math.random() * candidates.length)];
+                if (diff > 0) {
+                    const room = seq[pick].max - durs[pick];
+                    const step = Math.min(room, diff, randInt(1, Math.max(1, Math.min(room, diff, 8))));
+                    durs[pick] += step;
+                    diff -= step;
+                } else {
+                    const room = durs[pick] - seq[pick].min;
+                    const step = Math.min(room, -diff, randInt(1, Math.max(1, Math.min(room, -diff, 8))));
+                    durs[pick] -= step;
+                    diff += step;
+                }
+            }
+
+            // 3. Se ainda houver diferença e flexibilização estiver ativa:
+            //    Ajusta prioritariamente 1º e/ou último ciclo de "Dragando", depois proporcionalmente
+            if (diff !== 0 && allowFlex) {
+                const dragIndices = seq.map((s, i) => s.type === 'drag' ? i : -1).filter(i => i !== -1);
+                const priorityIndices = [];
+
+                if (dragIndices.length > 0) {
+                    const firstD = dragIndices[0];
+                    const lastD = dragIndices[dragIndices.length - 1];
+                    // Ordem aleatória entre primeiro e último para parecer natural
+                    if (Math.random() < 0.5) {
+                        priorityIndices.push(firstD);
+                        if (lastD !== firstD) priorityIndices.push(lastD);
+                    } else {
+                        priorityIndices.push(lastD);
+                        if (lastD !== firstD) priorityIndices.push(firstD);
+                    }
+                    // Demais ciclos de dragagem como reserva
+                    dragIndices.forEach(i => {
+                        if (!priorityIndices.includes(i)) priorityIndices.push(i);
+                    });
+                }
+
+                // Se diff < 0, reduz mantendo mínimo realista de 20 min por etapa
+                if (diff < 0) {
+                    for (const idx of priorityIndices) {
+                        if (diff === 0) break;
+                        const minFloor = 20;
+                        const canCut = Math.max(0, durs[idx] - minFloor);
+                        if (canCut > 0) {
+                            const cut = Math.min(canCut, -diff);
+                            durs[idx] -= cut;
+                            diff += cut;
+                            flexed[idx] = true;
+                        }
+                    }
+                    // Se ainda sobrar, reduz proporcionalmente de qualquer etapa acima de 5 min
+                    let g2 = 0;
+                    while (diff < 0 && g2 < 5000) {
+                        g2++;
+                        const any = durs.map((v, i) => v > 5 ? i : -1).filter(i => i !== -1);
+                        if (!any.length) break;
+                        const p = any[Math.floor(Math.random() * any.length)];
+                        durs[p] -= 1;
+                        diff += 1;
+                        flexed[p] = true;
+                    }
+                } else if (diff > 0) {
+                    // Se diff > 0, distribui nos ciclos de dragagem prioritários
+                    const targets = priorityIndices.length ? priorityIndices : seq.map((_, i) => i);
+                    let g3 = 0;
+                    while (diff > 0 && g3 < 5000) {
+                        g3++;
+                        // Preferência para os 2 primeiros da lista prioritária (1º e último drag)
+                        const pool = targets.slice(0, Math.min(2, targets.length));
+                        const p = pool[Math.floor(Math.random() * pool.length)];
+                        const add = Math.min(diff, randInt(1, Math.max(1, Math.min(diff, 12))));
+                        durs[p] += add;
+                        diff -= add;
+                        flexed[p] = true;
+                    }
+                }
+            }
+
+            // 4. Monta linhas encadeadas com virada de meia-noite automática
+            const rows = [];
+            let cursor = startMin;
+            for (let i = 0; i < seq.length; i++) {
+                const dur = durs[i];
+                const isOutOfBounds = dur < seq[i].min || dur > seq[i].max;
+                rows.push({
+                    type: seq[i].type,
+                    service: seq[i].name,
+                    start: fmtClock(cursor),
+                    end: fmtClock(cursor + dur),
+                    duration: dur,
+                    durationStr: fmtDur(dur),
+                    flexed: flexed[i] && isOutOfBounds
+                });
+                cursor += dur;
+            }
+            return rows;
+        }
+
+        /* =====================================================================
+           GERAÇÃO E RENDERIZAÇÃO DAS FICHAS (ÚNICA OU LOTE)
+           ===================================================================== */
+        function generateAllSheets() {
+            const startMin = parseClockToMin(document.getElementById('inputStart').value);
+            const totalMin = getTotalDayMinutes();
+            const batchCount = Math.max(1, Math.min(30, parseInt(document.getElementById('inputBatchCount').value, 10) || 1));
+            const allowFlex = document.getElementById('chkFlexDrag').checked;
+
+            if (totalMin < 20) {
+                showToast('Informe um total de pelo menos 00:20.', true);
+                return;
+            }
+
+            generatedSheets = [];
+            for (let i = 0; i < batchCount; i++) {
+                generatedSheets.push({
+                    index: i + 1,
+                    copied: false,
+                    rows: computeSingleSchedule(startMin, totalMin, sequence, allowFlex)
+                });
+            }
+
+            renderAllSheets();
+        }
+
+        function regenerateSheet(sheetIdx) {
+            const startMin = parseClockToMin(document.getElementById('inputStart').value);
+            const totalMin = getTotalDayMinutes();
+            const allowFlex = document.getElementById('chkFlexDrag').checked;
+
+            if (!generatedSheets[sheetIdx]) return;
+            generatedSheets[sheetIdx].rows = computeSingleSchedule(startMin, totalMin, sequence, allowFlex);
+            generatedSheets[sheetIdx].copied = false;
+            renderAllSheets();
+            showToast(`Ficha #${sheetIdx + 1} regerada com novos horários!`);
+        }
+
+        function updateBatchCounterUI() {
+            const badge = document.getElementById('batchCounterBadge');
+            const text = document.getElementById('batchCopiedText');
+            if (generatedSheets.length > 1) {
+                const copiedCount = generatedSheets.filter(s => s.copied).length;
+                badge.style.display = 'inline-flex';
+                text.textContent = `${copiedCount} / ${generatedSheets.length} copiadas`;
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function renderAllSheets() {
+            const container = document.getElementById('sheetsContainer');
+            updateBatchCounterUI();
+
+            container.innerHTML = generatedSheets.map((sheet, sIdx) => {
+                const rows = sheet.rows;
+                const totalDur = rows.reduce((a, r) => a + r.duration, 0);
+                const dragDur = rows.filter(r => r.type === 'drag').reduce((a, r) => a + r.duration, 0);
+                const otherDur = totalDur - dragDur;
+                const finalClock = rows.length ? rows[rows.length - 1].end : '07:00';
+                const hasFlex = rows.some(r => r.flexed);
+
+                const trs = rows.map(r => {
+                    const rowClass = r.flexed ? 'row-flex' : (r.type === 'drag' ? 'row-drag' : r.type === 'check' ? 'row-check' : r.type === 'man' ? 'row-man' : 'row-custom');
+                    const dotClass = r.type === 'check' ? 'dot-check' : r.type === 'drag' ? 'dot-drag' : r.type === 'man' ? 'dot-man' : 'dot-custom';
+                    const flexTag = r.flexed ? `<span class="flex-tag" title="Ajustado para fechar exatamente o total do dia">ajustado</span>` : '';
+                    return `
+                        <tr class="${rowClass}">
+                            <td class="col-time">${r.start}</td>
+                            <td class="col-time">${r.end}</td>
+                            <td class="col-dur">${r.durationStr} h</td>
+                            <td>
+                                <div class="service-cell">
+                                    <span class="dot ${dotClass}"></span>
+                                    <span>${escapeHtml(r.service)}</span>
+                                    ${flexTag}
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                return `
+                    <article class="sheet-card ${sheet.copied ? 'copied' : ''}">
+                        <div class="sheet-top">
+                            <div class="sheet-title-wrap">
+                                <h3 style="font-size:0.95rem; font-weight:700;">
+                                    ${generatedSheets.length > 1 ? `Ficha #${sheet.index}` : 'Boletim Diário de Dragagem'}
+                                </h3>
+                                ${sheet.copied ? `<span class="badge badge-emerald">✓ Copiado</span>` : ''}
+                                ${hasFlex ? `<span class="badge badge-amber">Flexibilizado</span>` : ''}
+                            </div>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="regenerateSheet(${sIdx})">
+                                ↻ Regerar
+                            </button>
+                        </div>
+
+                        <div class="summary-grid">
+                            <div class="stat-box">
+                                <div class="stat-label">Total Geral</div>
+                                <div class="stat-value">${fmtDur(totalDur)}</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Total Dragando</div>
+                                <div class="stat-value cyan">${fmtDur(dragDur)}</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Manobras / Paradas</div>
+                                <div class="stat-value amber">${fmtDur(otherDur)}</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Qtd. Linhas</div>
+                                <div class="stat-value">${rows.length}</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Horário Final</div>
+                                <div class="stat-value">${finalClock}</div>
+                            </div>
+                        </div>
+
+                        <div class="export-bar">
+                            <button type="button" class="btn btn-emerald btn-sm" onclick="copySheet(${sIdx}, 'de_as')">
+                                Copiar DE e ÀS (Excel)
+                            </button>
+                            <button type="button" class="btn btn-cyan-outline btn-sm" onclick="copySheet(${sIdx}, 'full_preserve')">
+                                Copiar Ficha Completa (preservar fórmula TOTAL)
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="copySheet(${sIdx}, 'full_total')">
+                                Copiar com TOTAL
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="copySheet(${sIdx}, 'services')">
+                                Copiar só Serviços
+                            </button>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="excel-table">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align:center;">DE</th>
+                                        <th style="text-align:center;">ÀS</th>
+                                        <th style="text-align:center;">TOTAL</th>
+                                        <th>SERVIÇOS/PARALIZAÇÕES</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${trs}</tbody>
+                            </table>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        /* =====================================================================
+           EXPORTAÇÃO PARA ÁREA DE TRANSFERÊNCIA (EXCEL)
+           ===================================================================== */
+        function copySheet(sheetIdx, mode) {
+            const sheet = generatedSheets[sheetIdx];
+            if (!sheet) return;
+
+            let text = '';
+            let msg = '';
+
+            if (mode === 'de_as') {
+                text = sheet.rows.map(r => `${r.start}\t${r.end}`).join('\n');
+                msg = `Ficha #${sheet.index}: DE e ÀS copiados! Dê Ctrl+V no Excel.`;
+            } else if (mode === 'full_preserve') {
+                text = sheet.rows.map(r => `${r.start}\t${r.end}\t\t${r.service}`).join('\n');
+                msg = `Ficha #${sheet.index}: Ficha completa copiada (coluna TOTAL preservada)!`;
+            } else if (mode === 'full_total') {
+                text = sheet.rows.map(r => `${r.start}\t${r.end}\t${r.durationStr}\t${r.service}`).join('\n');
+                msg = `Ficha #${sheet.index}: Ficha completa com TOTAL copiada!`;
+            } else if (mode === 'services') {
+                text = sheet.rows.map(r => r.service).join('\n');
+                msg = `Ficha #${sheet.index}: Coluna de Serviços copiada!`;
+            }
+
+            copyText(text, msg);
+            sheet.copied = true;
+            renderAllSheets();
+        }
+
+        function copyText(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg);
+            } catch (e) {
+                showToast('Não foi possível copiar automaticamente.', true);
+            }
+            document.body.removeChild(ta);
+        }
+
+        /* =====================================================================
+           HELPERS DE UI
+           ===================================================================== */
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        let toastTimer = null;
+        function showToast(msg, isError = false) {
+            const el = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            el.className = 'toast show' + (isError ? ' error' : '');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('show');
+            }, 2800);
+        }
+
+        /* =====================================================================
+           INICIALIZAÇÃO
+           ===================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            populateRuleInputs();
+            rebuildSequenceFromCounts();
+            generateAllSheets();
+        });
+    </script>
+</body>
+</html>
